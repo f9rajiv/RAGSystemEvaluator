@@ -1,0 +1,29 @@
+{
+  "timestamp_utc": "2026-12-03T14:09:17Z",
+  "all_ok": true,
+  "checks": [
+    {
+      "role": "judge_large",
+      "model": "azsydsttjnlbfjbgqnwd",
+      "ok": true,
+      "latency_seconds": 0.83,
+      "reply": "ok",
+      "finish_reason": "stop"
+    },
+    {
+      "role": "judge_small",
+      "model": "wnofibsjlomanbprgbdp",
+      "ok": true,
+      "latency_seconds": 0.06,
+      "reply": "ok",
+      "finish_reason": "stop"
+    },
+    {
+      "role": "embedding",
+      "model": "sxnzyzvwqxurdogkfxoe",
+      "ok": true,
+      "latency_seconds": 0.08,
+      "embedding_dimensions": 1024
+    }
+  ]
+}
