@@ -1,0 +1,11 @@
+topic_group,unique_documents,proportional_share,quota
+Applications: other,25,5.28,5
+Applications: science,27,5.7,5
+Applications: simulations,14,2.96,3
+Building agents,33,6.97,7
+Challenges,19,4.01,4
+"Emergent abilities, world models, ethics",8,1.69,2
+Evaluating agents,23,4.86,5
+Fundamentals,15,3.17,3
+Prompting and human-AI interaction,11,2.32,2
+Retrieval-augmented generation,5,1.06,2

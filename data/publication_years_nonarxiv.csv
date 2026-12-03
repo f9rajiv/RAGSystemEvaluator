@@ -1,0 +1,46 @@
+doc_id,title,url,year,evidence,verified
+1,Attention Is All You Need,https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf,2017,"url=[2017]; page1=[2014, 2017]; pdf_metadata=-",True
+3,Can AI Expand the Human Mind?,https://dx.doi.org/10.1145/3748644,2025,"url=-; page1=[2002, 2025]; pdf_metadata=2025",True
+6,Prompt engineering as a new 21st century skill,https://www.frontiersin.org/journals/education/articles/10.3389/feduc.2024.1366434/full,2024,"url=[2024]; page1=[2018, 2023, 2024]; pdf_metadata=2024",True
+9,A qualitative shift in AI capabilities: A “bitter lesson” for human-AI interaction research?,https://www.sciencedirect.com/science/article/pii/S2949882126000046,2026,"url=-; page1=[2007, 2015, 2019, 2020, 2021, 2022, 2023, 2025, 2026]; pdf_metadata=2026",True
+10,Measuring AI agent autonomy in practice,https://www.anthropic.com/research/measuring-agent-autonomy,2026,url=-; page1=[2026]; pdf_metadata=-,True
+12,A warning about ‘model welfare’,https://mustafa-suleyman.ai/a-warning-about-model-welfare,2026,url=-; page1=[2026]; pdf_metadata=2026,True
+13,The Value of Prompting Skills,https://docs.iza.org/dp18871.pdf,2026,url=-; page1=[2026]; pdf_metadata=2026,True
+18,What Should We Engineer in Prompts? Training Humans in Requirement-Driven LLM Use,https://doi.org/10.1145/3731756,2025,url=-; page1=[2025]; pdf_metadata=2025,True
+20,When combinations of humans and AI are useful: A systematic review and meta-analysis,https://doi.org/10.1038/s41562-024-02024-1,2024,"url=-; page1=[2020, 2023, 2024]; pdf_metadata=2024",True
+21,Guidelines for Human-AI Interaction,https://dl.acm.org/doi/10.1145/3290605.3300233,2019,url=-; page1=[2019]; pdf_metadata=2019,True
+22,"Re-examining Whether, Why, and How Human-AI Interaction Is Uniquely Difficult to Design",https://dl.acm.org/doi/10.1145/3313831.3376301,2020,url=-; page1=[2020]; pdf_metadata=2020,True
+23,A model for types and levels of human interaction with automation,https://ieeexplore.ieee.org/document/844354,2000,"url=-; page1=[1999, 2000, 2026]; pdf_metadata=2000",True
+24,The Metacognitive Demands and Opportunities of Generative AI,https://dl.acm.org/doi/10.1145/3613904.3642902,2024,url=-; page1=[2024]; pdf_metadata=2024,True
+25,Towards Mutual Theory of Mind in Human-AI Interaction: How Language Reflects What Students Perceive About a Virtual Teaching Assistant,https://dl.acm.org/doi/10.1145/3411764.3445645,2021,url=-; page1=[2021]; pdf_metadata=2021,True
+26,Artificial intelligence and the future of work: Human-AI symbiosis in organizational decision making,https://www.sciencedirect.com/science/article/abs/pii/S0007681318300387,2018,"url=-; page1=[1995, 2018]; pdf_metadata=-",True
+29,Sufficient Context: A New Lens on Retrieval Augmented Generation Systems,https://openreview.net/forum?id=Jjr2Odj8DJ,2025,"url=-; page1=[2020, 2021, 2024, 2025]; pdf_metadata=2025",True
+33,A practical guide to building agents,https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf,2025,url=-; page1=-; pdf_metadata=2025,True
+34,Building effective agents,https://www.anthropic.com/engineering/building-effective-agents,2024,url=-; page1=[2024]; pdf_metadata=2026,True
+35,Agent Design Patterns for Assistance Systems in various Domains – a Survey,https://ieeexplore.ieee.org/document/8560391,2018,"url=-; page1=[1990, 2018, 2026]; pdf_metadata=2018",True
+40,RAAS: LLM Agentic System Architecture Search with GRPO,https://openaccess.thecvf.com/content/CVPR2026/papers/Yang_RAAS_LLM_Agentic_System_Architecture_Search_with_GRPO_CVPR_2026_paper.pdf,2026,"url=[2026, 2026]; page1=-; pdf_metadata=-",True
+43,Agent Harness for Large Language Model Agents: A Survey,https://www.preprints.org/manuscript/202604.0428/v1,2026,url=-; page1=[2026]; pdf_metadata=2026,True
+45,Agentless: Demystifying LLM-based Software Engineering Agents,https://dl.acm.org/doi/10.1145/3715754,2025,url=-; page1=[2025]; pdf_metadata=2025,True
+52,Creating General User Models from Computer Use,https://dl.acm.org/doi/10.1145/3746059.3747722,2025,url=-; page1=-; pdf_metadata=2025,True
+55,Leveraging HyDE and RAG in Gemma LLM Framework for Enlightened Deep Learning Chatbots,https://doi.org/10.1007/s44230-025-00121-6,2025,"url=-; page1=[2002, 2025]; pdf_metadata=2025",True
+58,Agent Harness for Large Language Model Agents: A Survey,https://www.preprints.org/manuscript/202604.0428,2026,url=-; page1=[2026]; pdf_metadata=2026,True
+67,Intent-Driven Network Management with Multi-Agent LLMs: The Confucius Framework,https://dl.acm.org/doi/10.1145/3718958.3750537,2025,url=-; page1=[2025]; pdf_metadata=2025,True
+73,ChatDev: Communicative Agents for Software Development,https://aclanthology.org/2024.acl-long.810.pdf,2024,"url=[2024]; page1=[1989, 1998, 2015, 2017, 2019, 2020, 2023, 2024]; pdf_metadata=2024",True
+78,Whose Personae? Synthetic Persona Experiments in LLM Research and Pathways to Transparency,https://openreview.net/forum?id=CoXlnmE1eb,2025,"url=-; page1=[2018, 2021, 2022, 2023, 2024, 2025]; pdf_metadata=2025",True
+83,Towards autonomous medical artificial intelligence agents,https://www.nature.com/articles/s41586-026-10675-5,2026,"url=-; page1=[2025, 2026]; pdf_metadata=2026",True
+92,Reimagining research papers as interactive and reliable AI agents,https://www.nature.com/articles/s41586-026-11044-y,2026,"url=-; page1=[2025, 2026]; pdf_metadata=2026",True
+103,Answering Developer Questions with Annotated Agent-Discovered Program Traces,https://dl.acm.org/doi/10.1145/3746059.3747652,2025,url=-; page1=[2025]; pdf_metadata=2025,True
+105,Exploring the role of large language models in the scientiﬁc method: from hypothesis to discovery,https://doi.org/10.1038/s44387-025-00019-5,2025,"url=-; page1=[2021, 2023, 2025]; pdf_metadata=2025",True
+118,RedAgent: An Autonomous Agent for Context-aware Red Teaming of LLM Jailbreaks,https://ieeexplore.ieee.org/abstract/document/11397286,2026,"url=-; page1=[2023, 2025, 2026]; pdf_metadata=2026",True
+122,Cradle: Empowering Foundation Agents towards General Computer Control,https://openreview.net/forum?id=6CAgbrjHTc,2025,"url=-; page1=[2023, 2025]; pdf_metadata=2025",True
+127,Synthetic Arabic Medical Dialogues Using Advanced Multi-Agent LLM Techniques,https://aclanthology.org/2024.arabicnlp-1.2/,2024,"url=[2024]; page1=[2020, 2022, 2024]; pdf_metadata=2024",True
+129,The potential existential threat of large language models to online survey research,https://www.pnas.org/doi/10.1073/pnas.2518075122,2025,"url=-; page1=[2024, 2025, 2026]; pdf_metadata=-",True
+139,Agent-as-a-Judge: Evaluating Agents with Agents,https://openreview.net/forum?id=DeVm3YUnpj,2024,"url=-; page1=[1999, 2010, 2021, 2023, 2024, 2025]; pdf_metadata=2024",True
+159,AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents,https://proceedings.neurips.cc/paper_files/paper/2024/hash/97091a5177d8dc64b1da8bf3e1f6fb54-Abstract-Datasets_and_Benchmarks_Track.html,2024,url=[2024]; page1=[2024]; pdf_metadata=2024,True
+164,AI Agent Traps,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6372438,2025,"url=-; page1=[2023, 2024, 2025]; pdf_metadata=-",True
+165,MELON: Provable Defense Against Indirect Prompt Injection Attacks in AI Agents,https://openreview.net/forum?id=gt1MmGaKdZ,2025,"url=-; page1=[2023, 2024, 2025]; pdf_metadata=2025",True
+172,Ethical Coordination of LLM Multi-Agent Systems,https://www.mdpi.com/2079-9292/15/11/2278,2026,url=-; page1=[2026]; pdf_metadata=2026,True
+173,AI bots are flooding researchers with requests for money and time,https://www.nature.com/articles/d41586-026-03005-2,2026,"url=-; page1=[1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2016, 2024, 2026]; pdf_metadata=2026",True
+175,WOLF: Werewolf-based Observations for LLM Deception and Falsehoods,https://openreview.net/forum?id=ERw9r7wPzl,2025,"url=-; page1=[2000, 2009, 2025]; pdf_metadata=2025",True
+179,Are Emergent Abilities in Large Language Models just In-Context Learning?,https://aclanthology.org/2024.acl-long.279/,2024,"url=[2024]; page1=[2019, 2020, 2022, 2023, 2024]; pdf_metadata=2024",True
+183,We need a new ethics for a world of AI agents,https://www.nature.com/articles/d41586-025-02454-5,2025,"url=-; page1=[1989, 2002, 2019, 2021, 2022, 2023, 2024, 2025]; pdf_metadata=2025",True
