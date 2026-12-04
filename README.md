@@ -23,7 +23,7 @@ All tables behind the report are in [`results/report_tables.md`](results/report_
 
 ## Setup
 
-Python 3.12 (tested with 3.12.14 on macOS). The system Python 3.9 on macOS is too old for Ragas.
+Python 3.12 (tested with 3.12.14 on macOS).
 
 ```bash
 python3.12 -m venv .venv
@@ -59,7 +59,7 @@ Lehmus models are reachable only from the University of Oulu network or VPN.
 
 ### Source papers (only for rebuilding the test set)
 
-The papers are copyrighted and not in this repository. Only the inventory and test-set construction need them. Unzip the source ZIP from the assignment so the PDFs end up in `data/papers/`.
+The papers are copyrighted and not in this repository. Only the inventory and test-set construction need them. Unzip the source ZIP.
 
 ```bash
 unzip papers.zip -d data/
