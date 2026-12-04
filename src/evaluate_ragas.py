@@ -20,8 +20,10 @@ files and reports what is scored and what is missing. No endpoint calls.
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
+import re
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -47,6 +49,9 @@ import config
 CONTEXT_ROUTE = "/v1/context"
 CHAT_ROUTE = "/v1/chat/completions"
 METRIC_NAMES = ("context_precision", "context_recall", "faithfulness", "response_relevancy", "factual_correctness")
+# Metrics whose score depends on the reference answer; recomputed if a reference is corrected.
+REFERENCE_METRICS = {"context_precision", "context_recall", "factual_correctness"}
+CHANGELOG_MD = config.DATA_DIR / "test_set_changelog.md"
 JUDGE_SETTINGS = {"large": "JUDGE_MODEL_LARGE", "small": "JUDGE_MODEL_SMALL"}
 JUDGE_MAX_TOKENS = 4096
 BEHAVIOUR_LABELS = ["abstained", "answered_with_caveat", "answered_as_if_supported"]
@@ -102,6 +107,43 @@ class FactualCorrectnessWithCounts(FactualCorrectness):
         return MetricResult(value=float(np.round(f1, 2)), reason=json.dumps(counts))
 
 
+class FaithfulnessWithClaims(Faithfulness):
+    """Faithfulness that also returns every claim with the judge's verdict and reason.
+
+    Same Ragas statement and verdict steps as the parent class; used only to give
+    the human spot check the individual claims the judge marked unsupported.
+    """
+
+    async def ascore(self, user_input: str, response: str, retrieved_contexts: list) -> MetricResult:
+        statements = await self._create_statements(user_input, response)
+        if not statements:
+            return MetricResult(value=float("nan"), reason=json.dumps([]))
+        verdicts = await self._create_verdicts(statements, "\n".join(retrieved_contexts))
+        claims = [{"claim": item.statement, "verdict": int(item.verdict), "judge_reason": item.reason}
+                  for item in verdicts.statements]
+        score = self._compute_score(verdicts)
+        return MetricResult(value=float(score), reason=json.dumps(claims, ensure_ascii=False))
+
+
+def variant_samples(samples: list) -> list:
+    """Repeated (determinism) and varied (robustness) answers, each paired with its base question's reference."""
+    results_path = config.RESULTS_DIR / "system_test_results.json"
+    if not results_path.exists():
+        return []
+    with open(results_path, encoding="utf-8") as results_file:
+        system_results = json.load(results_file)
+    samples_by_id = {sample["question_id"]: sample for sample in samples}
+    items = []
+    for entry in system_results.get("determinism", []):
+        base = samples_by_id[entry["question_id"]]
+        for repeat_number, answer in enumerate(entry["answers"][1:], start=1):
+            items.append({"label": f"{entry['question_id']}-repeat{repeat_number}", "base": base, "response": answer})
+    for entry in system_results.get("robustness", {}).get("variants", []):
+        base = samples_by_id[entry["label"].split("-")[0]]
+        items.append({"label": entry["label"], "base": base, "response": entry["answer"]})
+    return [item for item in items if item["response"]]
+
+
 def results_dir_for(run_name: str) -> Path:
     return config.RESULTS_DIR if run_name == "main_run" else config.RESULTS_DIR / run_name
 
@@ -132,6 +174,47 @@ def load_samples(test_set_path: Path, raw_log_path: Path) -> list:
             "generation_contexts": [chunk["text"] for chunk in chat_body["contexts"]] if chat_body else None,
         })
     return samples
+
+
+def reference_sha(reference) -> str:
+    return hashlib.sha256((reference or "").encode("utf-8")).hexdigest()[:12]
+
+
+def corrected_question_ids() -> set:
+    """Question IDs whose reference was corrected after the freeze (rows of the changelog table)."""
+    if not CHANGELOG_MD.exists():
+        return set()
+    with open(CHANGELOG_MD, encoding="utf-8") as changelog_file:
+        return set(re.findall(r"^\|\s*[\d-]+\s*\|\s*(Q\d{3})\s*\|", changelog_file.read(), flags=re.MULTILINE))
+
+
+def is_current(record: dict, samples_by_id: dict, corrected: set) -> bool:
+    """A reference-based score is current only if it was computed against the current reference.
+
+    Scores without a stored reference fingerprint predate fingerprinting; they are current
+    unless their question's reference was corrected (listed in the changelog).
+    """
+    if record["metric"] not in REFERENCE_METRICS:
+        return True
+    current_sha = reference_sha(samples_by_id[record["question_id"]]["reference"])
+    if "reference_sha" in record:
+        return record["reference_sha"] == current_sha
+    return record["question_id"] not in corrected
+
+
+def load_current(path: Path, samples: list) -> dict:
+    """Latest current score per (question_id, judge, metric); superseded scores stay in the file."""
+    samples_by_id = {sample["question_id"]: sample for sample in samples}
+    corrected = corrected_question_ids()
+    current = {}
+    if path.exists():
+        with open(path, encoding="utf-8") as scores_file:
+            for line in scores_file:
+                if line.strip():
+                    record = json.loads(line)
+                    if record["question_id"] in samples_by_id and is_current(record, samples_by_id, corrected):
+                        current[(record["question_id"], record["judge"], record["metric"])] = record
+    return current
 
 
 def load_done(path: Path) -> dict:
@@ -203,7 +286,7 @@ async def run_scoring(tasks: list, scores_path: Path, max_workers: int) -> Count
     outcome_counts = Counter()
     stop_event = asyncio.Event()
 
-    async def run_one(question_id, judge_name, judge_model, metric_name, make_coroutine):
+    async def run_one(question_id, judge_name, judge_model, metric_name, make_coroutine, extra_fields):
         if stop_event.is_set():
             return
         async with semaphore:
@@ -215,6 +298,7 @@ async def run_scoring(tasks: list, scores_path: Path, max_workers: int) -> Count
                 "judge": judge_name,
                 "judge_model": judge_model,
                 "metric": metric_name,
+                **extra_fields,
                 "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }
             try:
@@ -255,7 +339,7 @@ def write_csv_files(results_dir: Path, samples: list) -> None:
     ragas_jsonl = results_dir / "ragas_scores.jsonl"
     if ragas_jsonl.exists():
         rows = []
-        for record in load_done(ragas_jsonl).values():
+        for record in load_current(ragas_jsonl, samples).values():
             row = {
                 "question_id": record["question_id"],
                 "question_type": samples_by_id[record["question_id"]]["question_type"],
@@ -304,7 +388,7 @@ def write_csv_files(results_dir: Path, samples: list) -> None:
 def print_status(results_dir: Path, samples: list, judges: list) -> None:
     answerable = [sample for sample in samples if sample["scored_by"] == "ragas"]
     behaviour = [sample for sample in samples if sample["scored_by"] == "behaviour"]
-    done = {key: record for key, record in load_done(results_dir / "ragas_scores.jsonl").items()
+    done = {key: record for key, record in load_current(results_dir / "ragas_scores.jsonl", samples).items()
             if key[1] in judges}
     print(f"\nAnswerable scores stored: {len(done)} of {len(answerable) * len(METRIC_NAMES) * len(judges)} "
           f"({len(answerable)} questions x {len(METRIC_NAMES)} metrics x {len(judges)} judges)")
@@ -346,8 +430,11 @@ def main() -> None:
         )
     )
     parser.add_argument("--live", action="store_true", help="Make judge calls for anything not scored yet")
-    parser.add_argument("--part", choices=["answerable", "behaviour", "all"], default="answerable",
-                        help="Which questions to score (default: answerable)")
+    parser.add_argument("--part", choices=["answerable", "behaviour", "all", "claims", "variants"], default="answerable",
+                        help="answerable: five metrics; behaviour: labels; all: both; claims: per-claim faithfulness "
+                             "verdicts (primary judge, answers with faithfulness below 1) for the spot check; "
+                             "variants: factual correctness of determinism repeats and robustness variants "
+                             "(default: answerable)")
     parser.add_argument("--judges", nargs="+", choices=sorted(JUDGE_SETTINGS), default=["large", "small"],
                         help="Judges to use (default: large small)")
     parser.add_argument("--metrics", nargs="+", choices=METRIC_NAMES, default=list(METRIC_NAMES),
@@ -392,7 +479,7 @@ def main() -> None:
         tasks_answerable, tasks_behaviour = [], []
         ragas_path = results_dir / "ragas_scores.jsonl"
         behaviour_path = results_dir / "behaviour_scores.jsonl"
-        done_answerable = load_done(ragas_path)
+        done_answerable = load_current(ragas_path, samples)
         done_behaviour = load_done(behaviour_path)
         behaviour_metric = DiscreteMetric(name="behaviour", prompt=BEHAVIOUR_PROMPT, allowed_values=BEHAVIOUR_LABELS)
         for judge_name in arguments.judges:
@@ -409,22 +496,55 @@ def main() -> None:
                             continue
                         factory = (lambda m=metrics[metric_name], n=metric_name, s=sample:
                                    score_answerable(n, m, s))
-                        tasks_answerable.append((sample["question_id"], judge_name, judge_model, metric_name, factory))
+                        extra = ({"reference_sha": reference_sha(sample["reference"])}
+                                 if metric_name in REFERENCE_METRICS else {})
+                        tasks_answerable.append((sample["question_id"], judge_name, judge_model, metric_name, factory, extra))
                 if sample["scored_by"] == "behaviour" and arguments.part in ("behaviour", "all"):
                     if (sample["question_id"], judge_name, "behaviour") in done_behaviour:
                         continue
                     factory = (lambda s=sample, l=llm: behaviour_metric.ascore(
                         llm=l, question=s["user_input"],
                         expected=EXPECTED_BEHAVIOUR_TEXT[s["expected_behaviour"]], response=s["response"]))
-                    tasks_behaviour.append((sample["question_id"], judge_name, judge_model, "behaviour", factory))
-        print(f"To score now: {len(tasks_answerable)} answerable, {len(tasks_behaviour)} behaviour "
+                    tasks_behaviour.append((sample["question_id"], judge_name, judge_model, "behaviour", factory, {}))
+        primary_judge = arguments.judges[0]
+        primary_model = config.require_setting(JUDGE_SETTINGS[primary_judge])
+        primary_llm = llm_factory(primary_model, client=client, temperature=config.JUDGE_TEMPERATURE,
+                                  max_tokens=JUDGE_MAX_TOKENS)
+        if arguments.part == "claims":
+            claims_path = results_dir / "faithfulness_claims.jsonl"
+            done_claims = load_done(claims_path)
+            current_scores = load_current(ragas_path, samples)
+            claims_metric = FaithfulnessWithClaims(llm=primary_llm)
+            for sample in samples:
+                record = current_scores.get((sample["question_id"], primary_judge, "faithfulness"))
+                if (not wanted(sample) or record is None or record["score"] is None or record["score"] >= 1.0
+                        or (sample["question_id"], primary_judge, "faithfulness_claims") in done_claims):
+                    continue
+                factory = (lambda s=sample: claims_metric.ascore(user_input=s["user_input"], response=s["response"],
+                                                                 retrieved_contexts=s["generation_contexts"]))
+                tasks_behaviour.append((sample["question_id"], primary_judge, primary_model, "faithfulness_claims",
+                                        factory, {"stored_faithfulness": record["score"]}))
+            behaviour_path = claims_path
+        if arguments.part == "variants":
+            variants_path = results_dir / "variant_scores.jsonl"
+            done_variants = load_done(variants_path)
+            fc_metric = FactualCorrectnessWithCounts(llm=primary_llm, mode="f1")
+            for item in variant_samples(samples):
+                if (item["label"], primary_judge, "factual_correctness") in done_variants:
+                    continue
+                factory = (lambda i=item: fc_metric.ascore(response=i["response"], reference=i["base"]["reference"]))
+                tasks_behaviour.append((item["label"], primary_judge, primary_model, "factual_correctness", factory,
+                                        {"base_question_id": item["base"]["question_id"],
+                                         "reference_sha": reference_sha(item["base"]["reference"])}))
+            behaviour_path = variants_path
+        print(f"To score now: {len(tasks_answerable)} answerable, {len(tasks_behaviour)} other "
               f"(max {arguments.max_workers} in parallel)")
         if tasks_answerable:
             counts = asyncio.run(run_scoring(tasks_answerable, ragas_path, arguments.max_workers))
             print(f"Answerable run: {dict(counts)}")
         if tasks_behaviour:
             counts = asyncio.run(run_scoring(tasks_behaviour, behaviour_path, arguments.max_workers))
-            print(f"Behaviour run: {dict(counts)}")
+            print(f"Run ({arguments.part}): {dict(counts)}")
 
     write_csv_files(results_dir, samples)
     print_status(results_dir, samples, arguments.judges)
