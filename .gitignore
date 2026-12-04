@@ -9,3 +9,8 @@ docs/
 .claude/
 .vscode/
 data/papers_text/
+
+# Large paper excerpts: kept out of the public repository (rebuild sampled_passages.jsonl with build_testset.py sample)
+data/sampled_passages.jsonl
+data/generation_trial_1_passages.jsonl
+data/test_set_review.csv
