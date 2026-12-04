@@ -44,6 +44,7 @@ from ragas.metrics.collections import (
 )
 from ragas.metrics.result import MetricResult
 
+import api_client
 import config
 
 CONTEXT_ROUTE = "/v1/context"
@@ -148,24 +149,39 @@ def results_dir_for(run_name: str) -> Path:
     return config.RESULTS_DIR if run_name == "main_run" else config.RESULTS_DIR / run_name
 
 
-def load_samples(test_set_path: Path, raw_log_path: Path) -> list:
-    """Join each test-set question with its cached responses from both routes."""
+def load_samples(test_set_path: Path, raw_dir: Path = config.RAW_DIR, run_name: str = None) -> list:
+    """Join each test-set question with its cached responses from both routes.
+
+    Responses are found the way the endpoint client finds them: by the cache key
+    of the exact request (route and payload) across all raw logs. A question that
+    was already asked in an earlier run is therefore found even though a cache
+    hit writes no new log line. Answers collected with collect_responses.py
+    --fresh for this run name are preferred over older cached answers.
+    """
     with open(test_set_path, encoding="utf-8") as test_set_file:
         questions = [json.loads(line) for line in test_set_file if line.strip()]
-    bodies = {}
-    with open(raw_log_path, encoding="utf-8") as raw_file:
-        for line in raw_file:
-            record = json.loads(line)
-            if record.get("http_status") == 200:
-                bodies[(record["question_id"], record["route"])] = record["body"]
+    bodies_by_request_id = {}
+    for log_path in sorted(Path(raw_dir).glob("*.jsonl")):
+        with open(log_path, encoding="utf-8") as raw_file:
+            for line in raw_file:
+                record = json.loads(line)
+                if record.get("http_status") == 200:
+                    bodies_by_request_id[record["request_id"]] = record["body"]
+
+    def cached_body(route: str, payload: dict):
+        fresh_id = api_client.make_request_id("POST", route, payload, None, "normal", f"fresh:{run_name}")
+        plain_id = api_client.make_request_id("POST", route, payload, None, "normal", None)
+        return bodies_by_request_id.get(fresh_id) or bodies_by_request_id.get(plain_id)
+
     samples = []
     for question in questions:
-        context_body = bodies.get((question["question_id"], CONTEXT_ROUTE))
-        chat_body = bodies.get((question["question_id"], CHAT_ROUTE))
+        text = question["question"]
+        context_body = cached_body(CONTEXT_ROUTE, {"query": text})
+        chat_body = cached_body(CHAT_ROUTE, {"messages": [{"role": "user", "content": text}]})
         samples.append({
             "question_id": question["question_id"],
-            "question_type": question["question_type"],
-            "scored_by": question["scored_by"],
+            "question_type": question.get("question_type", "custom"),
+            "scored_by": question.get("scored_by", "ragas"),
             "expected_behaviour": question.get("expected_behaviour"),
             "user_input": question["question"],
             "reference": question.get("reference_answer"),
@@ -390,8 +406,11 @@ def print_status(results_dir: Path, samples: list, judges: list) -> None:
     behaviour = [sample for sample in samples if sample["scored_by"] == "behaviour"]
     done = {key: record for key, record in load_current(results_dir / "ragas_scores.jsonl", samples).items()
             if key[1] in judges}
-    print(f"\nAnswerable scores stored: {len(done)} of {len(answerable) * len(METRIC_NAMES) * len(judges)} "
-          f"({len(answerable)} questions x {len(METRIC_NAMES)} metrics x {len(judges)} judges)")
+    without_reference = sum(1 for sample in answerable if not (sample["reference"] or "").strip())
+    expected = (len(answerable) * len(METRIC_NAMES) - without_reference * len(REFERENCE_METRICS)) * len(judges)
+    print(f"\nAnswerable scores stored: {len(done)} of {expected} "
+          f"({len(answerable)} questions x {len(METRIC_NAMES)} metrics x {len(judges)} judges"
+          + (f"; {without_reference} without a reference get 2 metrics)" if without_reference else ")"))
     for judge_name in judges:
         for metric_name in METRIC_NAMES:
             values = [record["score"] for (_, judge, metric), record in done.items()
@@ -453,7 +472,7 @@ def main() -> None:
 
     results_dir = results_dir_for(arguments.run_name)
     results_dir.mkdir(parents=True, exist_ok=True)
-    samples = load_samples(Path(arguments.test_set), config.RAW_DIR / f"{arguments.run_name}.jsonl")
+    samples = load_samples(Path(arguments.test_set), run_name=arguments.run_name)
     missing_responses = [sample["question_id"] for sample in samples if sample["response"] is None]
     if missing_responses:
         print(f"No successful response for {missing_responses}; these are skipped.")
@@ -494,6 +513,8 @@ def main() -> None:
                     for metric_name in arguments.metrics:
                         if (sample["question_id"], judge_name, metric_name) in done_answerable:
                             continue
+                        if metric_name in REFERENCE_METRICS and not (sample["reference"] or "").strip():
+                            continue  # questions without a reference get faithfulness and relevancy only
                         factory = (lambda m=metrics[metric_name], n=metric_name, s=sample:
                                    score_answerable(n, m, s))
                         extra = ({"reference_sha": reference_sha(sample["reference"])}

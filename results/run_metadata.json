@@ -1,0 +1,51 @@
+{
+  "endpoint_requests_logged": 381,
+  "endpoint_requests_by_log": {
+    "coverage": 185,
+    "main_run": 128,
+    "my_example_live": 4,
+    "pilot": 5,
+    "system_tests": 59
+  },
+  "endpoint_requests_by_route": {
+    "/v1/context": 279,
+    "/v1/chat/completions": 101,
+    "/v1/unknown": 1
+  },
+  "endpoint_first_and_last_request_utc": [
+    "2026-12-03T18:39:56Z",
+    "2026-12-04T12:58:26Z"
+  ],
+  "judge_first_and_last_score_utc": [
+    "2026-12-04T01:18:34Z",
+    "2026-12-04T02:24:53Z"
+  ],
+  "judge_models": {
+    "large": {
+      "model_id": "azsydsttjnlbfjbgqnwd",
+      "name": "GPT OSS 120B (primary)"
+    },
+    "small": {
+      "model_id": "wnofibsjlomanbprgbdp",
+      "name": "Gemma4 26B MoE (second)"
+    }
+  },
+  "embedding_model_id": "sxnzyzvwqxurdogkfxoe",
+  "judge_settings": {
+    "temperature": 0.0,
+    "max_workers": 4,
+    "response_relevancy_strictness": 1
+  },
+  "test_set_generator_model_id": "wnofibsjlomanbprgbdp",
+  "random_seed": 20261203,
+  "request_cap": 900,
+  "python_packages": {
+    "ragas": "0.4.4",
+    "openai": "3.63.0",
+    "pandas": "3.1.2",
+    "requests": "2.34.2",
+    "pymupdf": "2.2"
+  },
+  "test_set_tag": "test-set-frozen",
+  "test_set_corrections": "see data/test_set_changelog.md"
+}

@@ -39,6 +39,7 @@ TEST_SET_JSONL = config.DATA_DIR / "test_set.jsonl"
 SYSTEM_RESULTS_JSON = config.RESULTS_DIR / "system_test_results.json"
 HUMAN_READINGS_JSON = config.DATA_DIR / "human_readings.json"
 SYSTEM_PURPOSE = "system_tests"
+EVALUATION_PURPOSES = {"pilot", "main_run", "coverage", SYSTEM_PURPOSE}
 COLD_START_IDLE_MINUTES = 15
 SENTENCE_END_PATTERN = re.compile(r"[.!?:;)\]\"'”’]\s*$")
 SAMPLE_QUESTION = "What is ReAct?"
@@ -422,8 +423,10 @@ def summary(arguments) -> None:
         record["after_idle"] = gap_minutes is None or gap_minutes >= COLD_START_IDLE_MINUTES
         previous_time = moment
 
+    # Only the evaluation runs count; trial runs of the example questions (other run names) do not.
     successful = [record for record in records
-                  if record.get("http_status") == 200 and record["route"] in (CONTEXT_ROUTE, CHAT_ROUTE)
+                  if record.get("purpose") in EVALUATION_PURPOSES
+                  and record.get("http_status") == 200 and record["route"] in (CONTEXT_ROUTE, CHAT_ROUTE)
                   and record.get("method", "POST") == "POST" and not str(record.get("question_id", "")).startswith("ERR")]
     latency = {}
     for route in (CONTEXT_ROUTE, CHAT_ROUTE):

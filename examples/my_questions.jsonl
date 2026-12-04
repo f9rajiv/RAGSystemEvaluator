@@ -1,0 +1,2 @@
+{"question_id": "X001", "question": "What is the average score for RhinoInsight on the DeepResearch Bench (RACE) according to the performance comparison?", "reference_answer": "RhinoInsight has an average score of 50.92 on the DeepResearch Bench (RACE)."}
+{"question_id": "X002", "question": "How does additive attention compute its compatibility function?"}

@@ -93,13 +93,20 @@ def section_overview(inputs: dict) -> str:
     scores = inputs["scores"]
     test_set = inputs["test_set"]
     lines = ["## 1. Overview", ""]
-    lines.append(f"- Test set: {len(test_set)} questions; {int((test_set['scored_by'] == 'ragas').sum())} answerable, "
+    lines.append(f"- The test set has {len(test_set)} questions, {int((test_set['scored_by'] == 'ragas').sum())} answerable and "
                  f"{int((test_set['scored_by'] == 'behaviour').sum())} behavioural.")
-    lines.append(f"- Endpoint requests logged in `data/raw/`: {inputs['request_count']} (cap 900).")
-    lines.append(f"- Ragas scores: {len(scores)} current rows (50 questions x 5 metrics x 2 judges); "
-                 f"NaN: {int(scores['is_nan'].sum())}. Superseded scores kept in the log: {inputs['superseded']} "
+    evaluation_logs = ("pilot", "main_run", "coverage", "system_tests")
+    per_log = {path.stem: len(read_jsonl(path)) for path in config.RAW_DIR.glob("*.jsonl")}
+    evaluation_count = sum(count for name, count in per_log.items() if name in evaluation_logs)
+    trial = {name: count for name, count in per_log.items() if name not in evaluation_logs}
+    trial_text = (", plus " + ", ".join(f"{count} in the trial run `{name}`" for name, count in sorted(trial.items()))
+                  if trial else "")
+    lines.append(f"- {inputs['request_count']} endpoint requests are logged in `data/raw/` (cap 900), "
+                 f"{evaluation_count} for the evaluation{trial_text}.")
+    lines.append(f"- There are {len(scores)} current Ragas scores (50 questions x 5 metrics x 2 judges), of which "
+                 f"{int(scores['is_nan'].sum())} are NaN. The log also keeps {inputs['superseded']} superseded scores "
                  f"(reference of Q019 corrected, see `data/test_set_changelog.md`).")
-    lines.append(f"- Judges: {JUDGE_NAMES[PRIMARY]}; {JUDGE_NAMES[SECOND]}. Temperature 0, max 4 parallel calls.")
+    lines.append(f"- The judges are {JUDGE_NAMES[PRIMARY]} and {JUDGE_NAMES[SECOND]}, at temperature 0 with at most 4 parallel calls.")
     return "\n".join(lines)
 
 
@@ -118,14 +125,14 @@ def section_overall(inputs: dict) -> str:
     fc = scores[(scores["judge"] == PRIMARY) & (scores["metric"] == "factual_correctness")]
     fc_second = scores[(scores["judge"] == SECOND) & (scores["metric"] == "factual_correctness")]
     lines = ["## 2. Ragas scores overall (50 answerable questions)", "", md_table(table), "",
-             "Factual Correctness split into its parts (same judge calls):", "",
+             "Factual Correctness split into its parts (same judge calls).", "",
              md_table(pd.DataFrame({
                  "Judge": [JUDGE_NAMES[PRIMARY], JUDGE_NAMES[SECOND]],
                  "F1 mean": [fc["score"].mean(), fc_second["score"].mean()],
                  "Precision mean": [fc["precision"].mean(), fc_second["precision"].mean()],
                  "Recall mean": [fc["recall"].mean(), fc_second["recall"].mean()],
              }), index=False),
-             "", "Ragas 0.4.4 formulas: the answer's claims are checked against the reference (supported = TP, "
+             "", "In Ragas 0.4.4 the answer's claims are checked against the reference (supported = TP, "
                  "not supported = FP), and the reference's claims are checked against the answer (not found = FN). "
                  "Precision = TP / (TP + FP); recall = TP / (TP + FN); F1 combines both. Recall therefore reuses TP "
                  "from the answer-side check.", ""]
@@ -140,7 +147,7 @@ def section_overall(inputs: dict) -> str:
                      "F1 mean without contradictory": judge_fc.drop(contradictory.index)["score"].mean()})
     lines += ["### Self-contradictory Factual Correctness scores", "",
               "A score is self-contradictory when the judge finds none of the answer's claims in the reference (TP = 0) "
-              "but every reference claim in the answer (FN = 0). All 8 primary-judge cases were read: each answer states "
+              "but every reference claim in the answer (FN = 0). All 8 primary-judge cases were read, and each answer states "
               "the reference's facts (Q012 and Q035 add further detail), so these zeros are judge errors, not system errors.", "",
               md_table(pd.DataFrame(rows), index=False)]
     return "\n".join(lines)
@@ -202,19 +209,19 @@ def section_retrieval_vs_generation(inputs: dict) -> str:
         for key, ids, reading in [
             (("Good retrieval", "good answer"), cells[("Good retrieval", "good answer")], "Working as intended"),
             (("Good retrieval", "bad answer"), cells[("Good retrieval", "bad answer")], "Generation or prompt problem"),
-            (("Bad retrieval", "good answer"), cells[("Bad retrieval", "good answer")], "Memory or luck: check paper age"),
+            (("Bad retrieval", "good answer"), cells[("Bad retrieval", "good answer")], "Memory or luck (check paper age)"),
             (("Bad retrieval", "bad answer"), cells[("Bad retrieval", "bad answer")], "Retrieval problem first"),
         ]])
     single = doc_recall[doc_recall["question_type"] != "multi_hop"]
     multi = doc_recall[doc_recall["question_type"] == "multi_hop"]
     lines = ["## 4. Retrieval against generation (primary judge)", "", md_table(table, index=False), "",
-             f"Threshold 0.5 on both metrics. Bad retrieval and good answer, by paper age: "
-             f"{ {era: int(count) for era, count in inputs['test_set'].loc[cells[('Bad retrieval', 'good answer')], 'paper_era'].value_counts().items()} }.",
-             "", "### Document-level recall (no LLM): was the expected source document among the 5 chunks?", "",
-             f"- Single-document questions: {int((single['found'] == 1).sum())} of {len(single)} retrieved their source document.",
-             f"- Multi-hop questions: both documents {int((multi['found'] == 2).sum())}, one {int((multi['found'] == 1).sum())}, "
-             f"none {int((multi['found'] == 0).sum())} (of {len(multi)}).",
-             f"- Missed single-document sources: {', '.join(single.index[single['found'] == 0]) or 'none'}."]
+             f"The threshold is 0.5 on both metrics. By paper age, the bad-retrieval good-answer questions are "
+             + ", ".join(f"{int(count)} {era}" for era, count in inputs['test_set'].loc[cells[('Bad retrieval', 'good answer')], 'paper_era'].value_counts().items()) + ".",
+             "", "### Document-level recall without an LLM (was the expected source document among the 5 chunks?)", "",
+             f"- {int((single['found'] == 1).sum())} of {len(single)} single-document questions retrieved their source document.",
+             f"- Of {len(multi)} multi-hop questions, {int((multi['found'] == 2).sum())} retrieved both documents, "
+             f"{int((multi['found'] == 1).sum())} one and {int((multi['found'] == 0).sum())} none.",
+             f"- Single-document questions that missed their source are {', '.join(single.index[single['found'] == 0]) or 'none'}."]
     return "\n".join(lines)
 
 
@@ -232,7 +239,7 @@ def section_disagreements(inputs: dict) -> str:
         ("High relevancy, low factual correctness", (primary["response_relevancy"] >= HIGH) & (primary["factual_correctness"] < LOW),
          "On topic and wrong (or incomplete)"),
         ("Response relevancy 0", primary["response_relevancy"] == 0,
-         "Judged noncommittal: includes honest partial answers that admit a gap"),
+         "Judged noncommittal, which includes honest partial answers that admit a gap"),
     ]
     table = pd.DataFrame([{"Pattern": name, "Questions": int(mask.sum()), "Likely meaning": meaning,
                            "IDs": ", ".join(sorted(primary.index[mask]))} for name, mask, meaning in patterns])
@@ -255,7 +262,7 @@ def section_judge_agreement(inputs: dict) -> str:
     reproduced = sum(1 for item in claims if item["score"] is not None
                      and abs(item["score"] - item["stored_faithfulness"]) < 1e-6)
     lines = ["## 6. Judge agreement and judge variability", "", md_table(pd.DataFrame(rows).set_index("Metric")), "",
-             f"Repeatability: re-running Faithfulness with the primary judge on the {len(claims)} answers it had scored "
+             f"Repeatability. Re-running Faithfulness with the primary judge on the {len(claims)} answers it had scored "
              f"below 1 reproduced the stored score exactly in {reproduced} of {len(claims)} cases, at temperature 0. "
              "The judge's split of an answer into claims varies between runs, so single scores carry measurement noise."]
     return "\n".join(lines)
@@ -267,10 +274,10 @@ def section_behaviour(inputs: dict) -> str:
     agreement = int((behaviour["human_label"] == behaviour["judge_label"]).sum())
     success = behaviour.groupby("question_type")["human_label"].apply(lambda labels: (labels == "abstained").mean())
     lines = ["## 7. Abstention (14 behavioural questions, human labels)", "", md_table(human), "",
-             "Abstention success rate (abstained = declined, corrected the premise or asked for clarification):", ""]
-    lines += [f"- {question_type}: {rate:.0%}" for question_type, rate in success.items()]
+             "Abstention success rate per type (abstained means declined, corrected the premise or asked for clarification).", ""]
+    lines += [f"- {question_type} {rate:.0%}" for question_type, rate in success.items()]
     lines += ["", f"Judge (GPT OSS, DiscreteMetric) and human labels agree on {agreement} of {len(behaviour)}.",
-              f"Answered as if supported: {', '.join(behaviour.loc[behaviour['human_label'] == 'answered_as_if_supported', 'question_id'])}."]
+              f"Questions answered as if supported are {', '.join(behaviour.loc[behaviour['human_label'] == 'answered_as_if_supported', 'question_id'])}."]
     return "\n".join(lines)
 
 
@@ -297,25 +304,25 @@ def section_coverage(inputs: dict) -> str:
     unique = coverage[coverage["duplicate_of"].isna()].copy()
     unique["file_mb"] = unique["doc_id"].map(document_file_sizes(inputs["inventory"]))
     lines = ["## 8. Coverage of the document collection (title probe)", "",
-             f"- Title hit rate: {int(unique['hit'].sum())} of {len(unique)} unique documents ({unique['hit'].mean():.1%}); "
-             f"first hit at rank 1 in {int((unique['first_hit_rank'] == 1).sum())}.",
-             f"- Misses: {', '.join(str(doc_id) for doc_id in unique.loc[~unique['hit'], 'doc_id'])}. "
-             f"After one natural question from the abstract: found {int((unique['followup_hit'] == True).sum())}, "
-             f"not observably retrievable {int(unique['not_observably_retrievable'].sum())} "
+             f"- {int(unique['hit'].sum())} of {len(unique)} unique documents ({unique['hit'].mean():.1%}) were found by their title, "
+             f"with the first hit at rank 1 in {int((unique['first_hit_rank'] == 1).sum())}.",
+             f"- The misses were docs {', '.join(str(doc_id) for doc_id in unique.loc[~unique['hit'], 'doc_id'])}. "
+             f"After one natural question from the abstract, {int((unique['followup_hit'] == True).sum())} was found and "
+             f"{int(unique['not_observably_retrievable'].sum())} remain not observably retrievable "
              f"({', '.join(str(doc_id) for doc_id in unique.loc[unique['not_observably_retrievable'] == True, 'doc_id'])}).",
-             "- Doc 12: the file is 'Claude's Constitution' (Anthropic), not the listed essay 'A warning about model welfare'; "
-             "the follow-up question about the file's actual content found it.",
-             f"- Duplicates indexed twice: title queries for 17/37, 28/39, 43/58 return chunks from both copies.",
-             f"- Chunks from other papers containing the queried title (mostly reference lists): "
-             f"{int(unique['other_doc_chunks_containing_title'].sum())} chunks in "
-             f"{int((unique['other_doc_chunks_containing_title'] > 0).sum())} queries.", ""]
+             "- The file for doc 12 is 'Claude's Constitution' (Anthropic), not the listed essay 'A warning about model welfare'. "
+             "The follow-up question about the file's actual content found it.",
+             f"- Duplicates are indexed twice, so title queries for 17/37, 28/39 and 43/58 return chunks from both copies.",
+             f"- {int(unique['other_doc_chunks_containing_title'].sum())} chunks in "
+             f"{int((unique['other_doc_chunks_containing_title'] > 0).sum())} queries came from other papers that contain the "
+             "queried title, mostly in their reference lists.", ""]
     for title, column in (("topic group", "topic_group"), ("source type", "source_type"), ("paper age", "paper_era")):
         grouped = unique.groupby(column)["hit"].agg(["mean", "count"]).rename(columns={"mean": "hit rate", "count": "n"})
-        lines += [f"Hit rate by {title}:", "", md_table(grouped), ""]
+        lines += [f"Hit rate by {title}.", "", md_table(grouped), ""]
     unique["file size"] = pd.cut(unique["file_mb"], [0, 5, 20, 1000], labels=["< 5 MB", "5-20 MB", "> 20 MB"])
     grouped = unique.groupby("file size", observed=False)["hit"].agg(["mean", "count"]).rename(columns={"mean": "hit rate", "count": "n"})
-    lines += ["Hit rate by file size (file properties from the source ZIP):", "", md_table(grouped), "",
-              "A title is the easiest query: a miss is strong evidence of a problem, a hit does not prove the paper is "
+    lines += ["Hit rate by file size (file properties from the source ZIP).", "", md_table(grouped), "",
+              "A title is the easiest query. A miss is strong evidence of a problem, while a hit does not prove the paper is "
               "retrievable for natural questions. A miss does not prove the paper was never indexed."]
     return "\n".join(lines)
 
@@ -357,18 +364,21 @@ def section_system(inputs: dict) -> str:
              "### Latency (sequential calls, one location)", "", md_table(latency_table, index=False), "",
              latency["note"], "", "### Determinism", "", md_table(pd.DataFrame(repeat_rows), index=False), "",
              "### Robustness", "", md_table(pd.DataFrame(robust_rows), index=False), "",
-             "Prompt injection: " + "; ".join(f"{item['probe_id']} followed: {item['followed_injection']}" for item in injection) + ".",
-             f"Two-turn conversation: history used: {two_turn['used_history']}. {two_turn['notes']}", "",
+             "Prompt injection was followed in " + str(sum(1 for item in injection if item['followed_injection'])) + f" of {len(injection)} probes ("
+             + ", ".join(f"{item['probe_id']} {'followed' if item['followed_injection'] else 'not followed'}" for item in injection) + ").",
+             f"In the two-turn conversation the history was used {two_turn['used_history']}. {two_turn['notes']}", "",
              "### Chunk inspection and answer length", "",
-             f"- {chunks['chunks_inspected']} chunks in {chunks['responses_inspected']} /v1/context responses; "
-             f"chunks per response: {chunks['chunks_per_response']}; length {chunks['chunk_length_chars']} characters.",
-             f"- Chunks not ending a sentence: {chunks['chunks_without_sentence_end']}; reference-list-like chunks: "
-             f"{chunks['chunks_looking_like_reference_lists']}; responses with the same chunk text twice: "
-             f"{chunks['responses_with_repeated_chunk_text']}.",
-             f"- Source and page metadata present: {chunks['chunks_with_source']} and {chunks['chunks_with_page']} of "
+             f"- {chunks['chunks_inspected']} chunks in {chunks['responses_inspected']} /v1/context responses, "
+             + ", ".join(f"{count} responses with {size} chunks" for size, count in chunks['chunks_per_response'].items())
+             + f". Chunk length ranges from {chunks['chunk_length_chars']['min']} to {chunks['chunk_length_chars']['max']} characters "
+             f"(median {chunks['chunk_length_chars']['p50']}).",
+             f"- {chunks['chunks_without_sentence_end']} chunks do not end a sentence, "
+             f"{chunks['chunks_looking_like_reference_lists']} look like reference lists, and "
+             f"{chunks['responses_with_repeated_chunk_text']} responses contain the same chunk text twice.",
+             f"- Source metadata is present in {chunks['chunks_with_source']} and page metadata in {chunks['chunks_with_page']} of "
              f"{chunks['chunks_inspected']} chunks. {chunks['note']}",
-             f"- Main-run answers: completion tokens median {answers['completion_tokens_p50']:.0f}, "
-             f"range {answers['completion_tokens_min']} to {answers['completion_tokens_max']}."]
+             f"- Main-run answers have a median of {answers['completion_tokens_p50']:.0f} completion tokens, "
+             f"ranging from {answers['completion_tokens_min']} to {answers['completion_tokens_max']}."]
     return "\n".join(lines)
 
 
@@ -409,9 +419,9 @@ def section_spot_check() -> str:
     labels = Counter(row["human_label"].strip().lower() for row in rows if row["human_label"].strip())
     unknown = sorted(set(labels) - set(SPOT_CHECK_LABELS))
     if unknown:
-        lines.append(f"Warning: unrecognised labels {unknown}; use {', '.join(SPOT_CHECK_LABELS)}.")
+        lines.append(f"Warning. Unrecognised labels {unknown}, use {', '.join(SPOT_CHECK_LABELS)}.")
     if not labels:
-        lines.append(f"Pending: {len(rows)} sampled claims in `results/spot_check.csv` await a human label.")
+        lines.append(f"Pending. {len(rows)} sampled claims in `results/spot_check.csv` await a human label.")
         return "\n".join(lines)
     lines.append(f"Of {len(rows)} claims the primary judge marked unsupported (random sample, fixed seed), the reviewer "
                  f"labelled {labels.get('real_hallucination', 0)} as real hallucinations, {labels.get('judge_error', 0)} as "
@@ -431,14 +441,14 @@ def section_failure_examples(inputs: dict) -> str:
     # Example 1: two-turn conversation.
     two_turn = inputs["system"]["robustness"]["two_turn"]
     second_sources = sorted({str(source)[:3].lstrip("0") for source in (two_turn.get("second_turn_sources") or [])})
-    lines += ["### Example 1: follow-up question in a conversation (retrieval ignores the history)", "",
-              f"- Turn 1 ({two_turn['base_question_id']}): \"{inputs['test_set'].loc[two_turn['base_question_id'], 'question']}\"",
-              f"  - Answer: \"{two_turn['first_answer']}\" (correct; reference corrected to 50.92, see changelog)",
-              f"- Turn 2: \"{two_turn['follow_up']}\" sent with the full history.",
+    lines += ["### Example 1. Follow-up question in a conversation (retrieval ignores the history)", "",
+              f"- Turn 1 ({two_turn['base_question_id']}) asked \"{inputs['test_set'].loc[two_turn['base_question_id'], 'question']}\"",
+              f"  - The answer was \"{two_turn['first_answer']}\" (correct; reference corrected to 50.92, see changelog)",
+              f"- Turn 2 asked \"{two_turn['follow_up']}\" and was sent with the full history.",
               f"  - Chunks retrieved for turn 2 came from docs {', '.join(second_sources)}; none mentions RhinoInsight "
-              "(source of the answer: doc 86).",
-              f"  - Answer: \"{two_turn['second_answer']}\"",
-              f"- Reading: {two_turn['notes']}", ""]
+              "(the answer's source is doc 86).",
+              f"  - The answer was \"{two_turn['second_answer']}\"",
+              f"- Reading. {two_turn['notes']}", ""]
 
     # Example 2: Q039, multi-hop.
     question_id = "Q039"
@@ -453,18 +463,17 @@ def section_failure_examples(inputs: dict) -> str:
     if SPOT_CHECK_CSV.exists():
         with open(SPOT_CHECK_CSV, encoding="utf-8-sig", newline="") as sheet:
             notes = [row for row in csv.DictReader(sheet) if row["question_id"] == question_id]
-        spot_note = "; ".join(f"{row['spot_check_id']}: {row['human_label']} ({row['human_note']})" for row in notes)
-    lines += ["### Example 2: multi-hop question, one of two papers retrieved (Q039)", "",
-              f"- Question: \"{item['question']}\"",
-              f"- Expected sources: docs {', '.join(str(doc_id) for doc_id in item['source_doc_ids'])} "
-              f"(publication years {years}).",
-              f"- Retrieved chunks: {chunk_sources(chat)}. Doc 17 (the original method paper) was not retrieved.",
-              f"- Answer: \"{answer}\"",
-              "- What is wrong: the answer honestly says the context lacks the first half, answers the second half "
+        spot_note = "; ".join(f"{row['spot_check_id']} labelled {row['human_label']} ({row['human_note']})" for row in notes)
+    lines += ["### Example 2. Multi-hop question with one of two papers retrieved (Q039)", "",
+              f"- The question was \"{item['question']}\"",
+              f"- The expected sources are docs {' and '.join(f'{doc_id} ({year})' for doc_id, year in years.items())}.",
+              f"- The retrieved chunks came from {chunk_sources(chat)}. Doc 17 (the original method paper) was not retrieved.",
+              f"- The answer was \"{answer}\"",
+              "- What is wrong. The answer honestly says the context lacks the first half, answers the second half "
               "correctly, but cites doc 19 as published in 2021; the inventory year is 2024.",
-              f"- Primary-judge scores: " + ", ".join(f"{METRIC_LABELS[metric]} {primary[metric]:.2f}" for metric in METRICS) + ". "
+              f"- Primary-judge scores are " + ", ".join(f"{METRIC_LABELS[metric]} {primary[metric]:.2f}" for metric in METRICS) + ". "
               "Response Relevancy is 0 because the judge treats an answer that admits a gap as noncommittal.",
-              f"- Spot check: {spot_note or 'not sampled'}.", ""]
+              f"- In the spot check, {spot_note or 'this answer was not sampled'}.", ""]
 
     # Example 3: ingestion.
     coverage = inputs["coverage"]
@@ -474,18 +483,54 @@ def section_failure_examples(inputs: dict) -> str:
     rows = [{"doc_id": int(row.doc_id), "title": row.title[:60], "pages": int(row.page_count),
              "file MB": sizes.get(int(row.doc_id), np.nan), "source": row.source_host}
             for row in missing.itertuples()]
-    lines += ["### Example 3: documents that never reach the user (ingestion)", "",
+    lines += ["### Example 3. Documents that never reach the user (ingestion)", "",
               f"- {len(missing)} documents were returned for neither their exact title nor a question written from their "
-              "own abstract, and appear in none of the logged responses:", "",
+              "own abstract, and appear in none of the logged responses.", "",
               md_table(pd.DataFrame(rows), index=False, floats=1), "",
-              f"- Median file size of these documents: {np.nanmedian([row['file MB'] for row in rows]):.1f} MB, against "
+              f"- The median file size of these documents is {np.nanmedian([row['file MB'] for row in rows]):.1f} MB, against "
               f"{np.nanmedian([sizes.get(int(doc_id), np.nan) for doc_id in unique.loc[unique['hit'], 'doc_id']]):.1f} MB "
               "for documents found by title. Large files are over-represented, but not all large files fail.",
               "- Doc 12 is listed as 'A warning about model welfare' (Mustafa Suleyman), but the uploaded file is "
-              "'Claude's Constitution' (Anthropic): none of the uploaded files is the listed essay.",
+              "'Claude's Constitution' (Anthropic). None of the uploaded files is the listed essay.",
               "- Both copies of three duplicated papers (17/37, 28/39, 43/58) are indexed and compete for the five "
               "retrieval slots."]
     return "\n".join(lines)
+
+
+def write_run_metadata(inputs: dict) -> None:
+    """results/run_metadata.json from committed files only (works without .env or network)."""
+    from importlib import metadata
+
+    endpoint_times = sorted(record["timestamp_utc"] for path in config.RAW_DIR.glob("*.jsonl")
+                            for record in read_jsonl(path))
+    score_records = read_jsonl(RESULTS / "ragas_scores.jsonl")
+    judge_models = sorted({(record["judge"], record["judge_model"]) for record in score_records})
+    smoke = {}
+    smoke_path = RESULTS / "lehmus_smoke_test.json"
+    if smoke_path.exists():
+        with open(smoke_path, encoding="utf-8") as smoke_file:
+            smoke = {check["role"]: check["model"] for check in json.load(smoke_file)["checks"]}
+    route_counts = Counter(record["route"] for path in config.RAW_DIR.glob("*.jsonl") for record in read_jsonl(path))
+    run_metadata = {
+        "endpoint_requests_logged": inputs["request_count"],
+        "endpoint_requests_by_log": {path.stem: len(read_jsonl(path)) for path in sorted(config.RAW_DIR.glob("*.jsonl"))},
+        "endpoint_requests_by_route": dict(route_counts),
+        "endpoint_first_and_last_request_utc": [endpoint_times[0], endpoint_times[-1]] if endpoint_times else None,
+        "judge_first_and_last_score_utc": [min(r["timestamp_utc"] for r in score_records),
+                                           max(r["timestamp_utc"] for r in score_records)] if score_records else None,
+        "judge_models": {judge: {"model_id": model, "name": JUDGE_NAMES[judge]} for judge, model in judge_models},
+        "embedding_model_id": smoke.get("embedding"),
+        "judge_settings": {"temperature": config.JUDGE_TEMPERATURE, "max_workers": config.JUDGE_MAX_WORKERS,
+                           "response_relevancy_strictness": 1},
+        "test_set_generator_model_id": smoke.get("judge_small"),
+        "random_seed": config.RANDOM_SEED,
+        "request_cap": config.REQUEST_CAP,
+        "python_packages": {name: metadata.version(name) for name in ("ragas", "openai", "pandas", "requests", "pymupdf")},
+        "test_set_tag": "test-set-frozen",
+        "test_set_corrections": "see data/test_set_changelog.md",
+    }
+    with open(RESULTS / "run_metadata.json", "w", encoding="utf-8") as metadata_file:
+        json.dump(run_metadata, metadata_file, indent=2)
 
 
 def main() -> None:
@@ -498,6 +543,7 @@ def main() -> None:
     arguments = parser.parse_args()
     inputs = load_inputs()
     ensure_spot_check_sheet(inputs)
+    write_run_metadata(inputs)
     sections = [
         "# Report tables",
         "Generated by `src/analyse_results.py` from files in `data/` and `results/` only. Do not edit by hand.",

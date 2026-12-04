@@ -1,0 +1,15 @@
+question_id,question_type,judge,metric,score,is_nan,precision,recall,true_positives,false_positives,false_negatives
+X001,custom,large,context_precision,0.8874999999778125,False,,,,,
+X001,custom,large,context_recall,1.0,False,,,,,
+X001,custom,large,factual_correctness,1.0,False,1.0,1.0,1.0,0.0,0.0
+X001,custom,large,faithfulness,1.0,False,,,,,
+X001,custom,large,response_relevancy,0.9903110097904808,False,,,,,
+X001,custom,small,context_precision,0.8874999999778125,False,,,,,
+X001,custom,small,context_recall,1.0,False,,,,,
+X001,custom,small,factual_correctness,1.0,False,1.0,1.0,1.0,0.0,0.0
+X001,custom,small,faithfulness,1.0,False,,,,,
+X001,custom,small,response_relevancy,0.9903110097740662,False,,,,,
+X002,custom,large,faithfulness,1.0,False,,,,,
+X002,custom,large,response_relevancy,0.9962883176589992,False,,,,,
+X002,custom,small,faithfulness,1.0,False,,,,,
+X002,custom,small,response_relevancy,0.9962883176589992,False,,,,,

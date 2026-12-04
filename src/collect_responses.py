@@ -57,7 +57,13 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", default=None, metavar="QUESTION_ID",
                         help="Only these question IDs, e.g. Q001 Q002")
     parser.add_argument("--limit", type=int, default=None, help="Only the first N questions")
+    parser.add_argument("--fresh", action="store_true",
+                        help="Ask every question again even if it was asked in an earlier run (2 requests per "
+                             "question with --live). The run name becomes part of the cache key, so repeating the "
+                             "same run name is still free.")
     arguments = parser.parse_args()
+    if arguments.fresh and arguments.run_name == "main_run":
+        parser.error("--fresh needs its own --run_name, so the submitted main run is never mixed with fresh answers")
 
     questions = load_test_set(Path(arguments.test_set))
     if arguments.only:
@@ -79,7 +85,8 @@ def main() -> None:
         for route, payload in requests_for(question):
             try:
                 record = client.send(route, payload, purpose=arguments.run_name,
-                                     question_id=question["question_id"])
+                                     question_id=question["question_id"],
+                                     repeat=f"fresh:{arguments.run_name}" if arguments.fresh else None)
             except api_client.NotCachedError:
                 missing.append((question["question_id"], route))
                 continue
