@@ -78,6 +78,9 @@ class EndpointClient:
         self._write_lock = threading.Lock()
         self._parallel_limit = threading.BoundedSemaphore(config.MAX_PARALLEL_REQUESTS)
         self._cache = {}
+        # Last logged attempt with any HTTP status, used for requests sent with retry=False
+        # (error probes): for those, a logged 4xx or 5xx is the result, never resent.
+        self._last_answered_attempt = {}
         self._request_count = 0
         self._load_raw_logs()
 
@@ -92,6 +95,8 @@ class EndpointClient:
                     record = json.loads(line)
                     if is_definitive(record):
                         self._cache[record["request_id"]] = record
+                    if record.get("http_status") is not None:
+                        self._last_answered_attempt[record["request_id"]] = record
 
     def _count_logged_requests(self) -> int:
         """Count lines on disk, so requests logged by another process are included."""
@@ -160,6 +165,8 @@ class EndpointClient:
         request_id = make_request_id(method, route, payload, raw_body, auth_mode, repeat)
         if request_id in self._cache:
             return {**self._cache[request_id], "from_cache": True}
+        if not retry and request_id in self._last_answered_attempt:
+            return {**self._last_answered_attempt[request_id], "from_cache": True}
         if not self.live:
             raise NotCachedError(f"Not cached ({purpose}, {question_id}, {route}). Rerun with --live to send.")
 
@@ -195,6 +202,8 @@ class EndpointClient:
                 **record,
             }
             self._append_record(purpose, record)
+            if record["http_status"] is not None:
+                self._last_answered_attempt[request_id] = json.loads(self._scrub(json.dumps(record, ensure_ascii=False)))
             if is_definitive(record):
                 self._cache[request_id] = json.loads(self._scrub(json.dumps(record, ensure_ascii=False)))
                 return {**self._cache[request_id], "from_cache": False}

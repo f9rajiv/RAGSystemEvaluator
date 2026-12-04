@@ -1,0 +1,14 @@
+[
+  {"doc_id": 12, "question": "What role does Anthropic's constitution play in how its Claude models are trained?",
+   "note": "The file for doc 12 contains 'Claude's Constitution' (Anthropic, January 2026), not the listed essay 'A warning about model welfare'. The question targets the file's actual content, to test whether the file was indexed at all."},
+  {"doc_id": 72, "question": "How can a general-purpose AI assistant equipped with a library of domain skills carry out executable social-science research with agent-based simulations?",
+   "note": "Written from the introduction on page 1."},
+  {"doc_id": 82, "question": "Which major skill categories were identified for a personal health agent that reasons over data from consumer wellness devices and medical records?",
+   "note": "Written from the abstract on page 1."},
+  {"doc_id": 106, "question": "What is the Science Context Protocol and what are its two foundational pillars for connecting autonomous scientific agents?",
+   "note": "Written from the abstract on page 1."},
+  {"doc_id": 114, "question": "How can a multi-agent framework generate personalized mathematics questions with explicit diversity and objective-aware evaluation?",
+   "note": "Written from the abstract on page 1. The PDF's own title differs from the inventory title (likely a renamed arXiv version)."},
+  {"doc_id": 122, "question": "What is the General Computer Control setting, in which an agent uses only screenshots as input and keyboard and mouse actions as output?",
+   "note": "Written from the abstract on page 1."}
+]
